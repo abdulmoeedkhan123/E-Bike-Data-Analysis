@@ -1,0 +1,1167 @@
+{
+  "datasets": [
+    {
+      "name": "229916a9",
+      "displayName": "trips",
+      "queryLines": [
+        "-- One row per ride: the row-per-event view the dashboard reads from.\n",
+        "SELECT\n",
+        "  ride_date,\n",
+        "  DAYOFWEEK(ride_date) AS day_of_week,\n",
+        "  bike_id,\n",
+        "  user_type,\n",
+        "  start_station_id AS pickup_zip,\n",
+        "  end_station_id AS dropoff_zip,\n",
+        "  CONCAT(start_station_id, '-', end_station_id) AS route,\n",
+        "  CAST(DATEDIFF(MINUTE, start_time, end_time) / 60.0 AS DECIMAL(10,2)) AS trip_duration_hours,\n",
+        "  ride_revenue AS fare_amount\n",
+        "FROM dbacademy.default.silver_bike_events\n",
+        "WHERE ride_date IS NOT NULL"
+      ],
+      "catalog": "dbacademy",
+      "schema": "default"
+    },
+    {
+      "name": "a9d2e743",
+      "displayName": "station revenue",
+      "queryLines": [
+        "-- Pre-aggregated rollup: one row per origin station, sorted by revenue.\n",
+        "SELECT\n",
+        "  CAST(REPLACE(REPLACE(start_station_id, 'STATION_', ''), 'station_', '') AS STRING) AS `Station`,\n",
+        "  COUNT(*) AS `Number Trips`,\n",
+        "  CAST(SUM(ride_revenue) AS DECIMAL(19,2)) AS `Total Revenue`\n",
+        "FROM dbacademy.default.silver_bike_events\n",
+        "WHERE ride_date IS NOT NULL\n",
+        "GROUP BY start_station_id\n",
+        "ORDER BY `Total Revenue` DESC"
+      ],
+      "catalog": "dbacademy",
+      "schema": "default"
+    },
+    {
+      "name": "918cc0fb",
+      "displayName": "summary",
+      "queryLines": [
+        "SELECT\n",
+        "  CAST(SUM(ride_revenue) AS DECIMAL(19,2)) AS `Total Revenue`,\n",
+        "  COUNT(*) AS `Total Trips`,\n",
+        "  CAST(AVG(ride_revenue) AS DECIMAL(19,2)) AS `Avg Fare`\n",
+        "FROM dbacademy.default.silver_bike_events\n",
+        "WHERE ride_date IS NOT NULL"
+      ],
+      "catalog": "dbacademy",
+      "schema": "default"
+    },
+    {
+      "name": "fe349463",
+      "displayName": "daily revenue",
+      "queryLines": [
+        "SELECT\n",
+        "  ride_date AS `Date`,\n",
+        "  user_type AS `Rider Type`,\n",
+        "  CAST(SUM(ride_revenue) AS DECIMAL(19,2)) AS `Daily Revenue`\n",
+        "FROM dbacademy.default.silver_bike_events\n",
+        "WHERE ride_date IS NOT NULL\n",
+        "GROUP BY ride_date, user_type\n",
+        "ORDER BY ride_date, user_type"
+      ],
+      "catalog": "dbacademy",
+      "schema": "default"
+    },
+    {
+      "name": "0f96f896",
+      "displayName": "Daily Bike Ride Revenue by User Category",
+      "queryLines": [
+        "SELECT\n",
+        "    ride_date AS `Date`,\n",
+        "    user_type AS `Rider Type`,\n",
+        "    CAST(SUM(ride_revenue) AS DECIMAL(19,2)) AS `Daily Revenue`\n",
+        "FROM dbacademy.default.silver_bike_events\n",
+        "WHERE ride_date != '2026-03-01'\n",
+        "  AND ride_date != '2026-03-02'\n",
+        "GROUP BY ride_date, user_type\n",
+        "ORDER BY ride_date, user_type;"
+      ]
+    },
+    {
+      "name": "dow_analysis",
+      "displayName": "day of week analysis",
+      "queryLines": [
+        "SELECT\n",
+        "  CASE DAYOFWEEK(ride_date)\n",
+        "    WHEN 1 THEN 'Sunday'\n",
+        "    WHEN 2 THEN 'Monday'\n",
+        "    WHEN 3 THEN 'Tuesday'\n",
+        "    WHEN 4 THEN 'Wednesday'\n",
+        "    WHEN 5 THEN 'Thursday'\n",
+        "    WHEN 6 THEN 'Friday'\n",
+        "    WHEN 7 THEN 'Saturday'\n",
+        "  END AS `Day of Week`,\n",
+        "  DAYOFWEEK(ride_date) AS day_num,\n",
+        "  COUNT(*) AS `Total Trips`,\n",
+        "  CAST(SUM(ride_revenue) AS DECIMAL(19, 2)) AS `Revenue`,\n",
+        "  CAST(AVG(ride_revenue) AS DECIMAL(19, 2)) AS `Avg Fare`,\n",
+        "  CAST(AVG(DATEDIFF(MINUTE, start_time, end_time) / 60.0) AS DECIMAL(10, 2)) AS `Avg Duration (hrs)`\n",
+        "FROM\n",
+        "  dbacademy.default.silver_bike_events\n",
+        "WHERE\n",
+        "  ride_date IS NOT NULL\n",
+        "GROUP BY\n",
+        "  DAYOFWEEK(ride_date)\n",
+        "ORDER BY\n",
+        "  day_num"
+      ]
+    },
+    {
+      "name": "hourly_patterns",
+      "displayName": "hourly patterns",
+      "queryLines": [
+        "SELECT\n",
+        "  HOUR(start_time) AS `Hour`,\n",
+        "  COUNT(*) AS `Trip Count`,\n",
+        "  CAST(SUM(ride_revenue) AS DECIMAL(19, 2)) AS `Revenue`,\n",
+        "  CAST(AVG(ride_revenue) AS DECIMAL(19, 2)) AS `Avg Fare`\n",
+        "FROM\n",
+        "  dbacademy.default.silver_bike_events\n",
+        "WHERE\n",
+        "  ride_date IS NOT NULL\n",
+        "GROUP BY\n",
+        "  HOUR(start_time)\n",
+        "ORDER BY\n",
+        "  `Hour`"
+      ]
+    },
+    {
+      "name": "station_pairs",
+      "displayName": "station pair flows",
+      "queryLines": [
+        "WITH flows AS (\n",
+        "  SELECT\n",
+        "    start_station_id,\n",
+        "    end_station_id,\n",
+        "    COUNT(*) AS trips,\n",
+        "    SUM(ride_revenue) AS revenue\n",
+        "  FROM\n",
+        "    dbacademy.default.silver_bike_events\n",
+        "  WHERE\n",
+        "    ride_date IS NOT NULL\n",
+        "    AND start_station_id != end_station_id\n",
+        "  GROUP BY\n",
+        "    start_station_id,\n",
+        "    end_station_id\n",
+        ")\n",
+        "SELECT\n",
+        "  CAST(REPLACE(REPLACE(start_station_id, 'STATION_', ''), 'station_', '') AS STRING) AS `Origin`,\n",
+        "  CAST(REPLACE(REPLACE(end_station_id, 'STATION_', ''), 'station_', '') AS STRING) AS `Destination`,\n",
+        "  trips AS `Trips`,\n",
+        "  CAST(revenue AS DECIMAL(19, 2)) AS `Revenue`\n",
+        "FROM\n",
+        "  flows\n",
+        "ORDER BY\n",
+        "  trips DESC\n",
+        "LIMIT 30"
+      ]
+    },
+    {
+      "name": "duration_dist",
+      "displayName": "trip duration distribution",
+      "queryLines": [
+        "SELECT\n",
+        "  CASE\n",
+        "    WHEN DATEDIFF(MINUTE, start_time, end_time) / 60.0 <= 0.25 THEN '0-15 min'\n",
+        "    WHEN DATEDIFF(MINUTE, start_time, end_time) / 60.0 <= 0.5 THEN '15-30 min'\n",
+        "    WHEN DATEDIFF(MINUTE, start_time, end_time) / 60.0 <= 1 THEN '30-60 min'\n",
+        "    WHEN DATEDIFF(MINUTE, start_time, end_time) / 60.0 <= 2 THEN '1-2 hrs'\n",
+        "    WHEN DATEDIFF(MINUTE, start_time, end_time) / 60.0 <= 4 THEN '2-4 hrs'\n",
+        "    ELSE '4+ hrs'\n",
+        "  END AS `Duration Range`,\n",
+        "  COUNT(*) AS `Trip Count`,\n",
+        "  CAST(SUM(ride_revenue) AS DECIMAL(19, 2)) AS `Revenue`\n",
+        "FROM\n",
+        "  dbacademy.default.silver_bike_events\n",
+        "WHERE\n",
+        "  ride_date IS NOT NULL\n",
+        "GROUP BY\n",
+        "  CASE\n",
+        "    WHEN DATEDIFF(MINUTE, start_time, end_time) / 60.0 <= 0.25 THEN '0-15 min'\n",
+        "    WHEN DATEDIFF(MINUTE, start_time, end_time) / 60.0 <= 0.5 THEN '15-30 min'\n",
+        "    WHEN DATEDIFF(MINUTE, start_time, end_time) / 60.0 <= 1 THEN '30-60 min'\n",
+        "    WHEN DATEDIFF(MINUTE, start_time, end_time) / 60.0 <= 2 THEN '1-2 hrs'\n",
+        "    WHEN DATEDIFF(MINUTE, start_time, end_time) / 60.0 <= 4 THEN '2-4 hrs'\n",
+        "    ELSE '4+ hrs'\n",
+        "  END\n",
+        "ORDER BY\n",
+        "  MIN(DATEDIFF(MINUTE, start_time, end_time))"
+      ]
+    },
+    {
+      "name": "user_analysis",
+      "displayName": "user type analysis",
+      "queryLines": [
+        "SELECT\n",
+        "  user_type AS `User Type`,\n",
+        "  COUNT(*) AS `Total Trips`,\n",
+        "  CAST(SUM(ride_revenue) AS DECIMAL(19, 2)) AS `Total Revenue`,\n",
+        "  CAST(AVG(ride_revenue) AS DECIMAL(19, 2)) AS `Avg Fare`,\n",
+        "  CAST(\n",
+        "    AVG(DATEDIFF(MINUTE, start_time, end_time) / 60.0) AS DECIMAL(10, 2)\n",
+        "  ) AS `Avg Duration (hrs)`,\n",
+        "  COUNT(DISTINCT bike_id) AS `Unique Bikes Used`\n",
+        "FROM\n",
+        "  dbacademy.default.silver_bike_events\n",
+        "WHERE\n",
+        "  ride_date IS NOT NULL\n",
+        "GROUP BY\n",
+        "  user_type\n",
+        "ORDER BY\n",
+        "  `Total Revenue` DESC"
+      ]
+    },
+    {
+      "name": "bike_utilization",
+      "displayName": "bike utilization",
+      "queryLines": [
+        "SELECT\n",
+        "  bike_id AS `Bike ID`,\n",
+        "  COUNT(*) AS `Trips`,\n",
+        "  CAST(SUM(ride_revenue) AS DECIMAL(19, 2)) AS `Total Revenue`,\n",
+        "  CAST(AVG(ride_revenue) AS DECIMAL(19, 2)) AS `Avg Fare`,\n",
+        "  CAST(SUM(DATEDIFF(MINUTE, start_time, end_time) / 60.0) AS DECIMAL(10, 2)) AS `Total Hours Used`,\n",
+        "  COUNT(DISTINCT ride_date) AS `Days Active`\n",
+        "FROM\n",
+        "  dbacademy.default.silver_bike_events\n",
+        "WHERE\n",
+        "  ride_date IS NOT NULL\n",
+        "GROUP BY\n",
+        "  bike_id\n",
+        "ORDER BY\n",
+        "  `Trips` DESC\n",
+        "LIMIT 50"
+      ]
+    },
+    {
+      "name": "monthly_trends",
+      "displayName": "monthly trends",
+      "queryLines": [
+        "SELECT\n",
+        "  DATE_TRUNC('MONTH', ride_date) AS `Month`,\n",
+        "  COUNT(*) AS `Total Trips`,\n",
+        "  CAST(SUM(ride_revenue) AS DECIMAL(19, 2)) AS `Revenue`,\n",
+        "  CAST(AVG(ride_revenue) AS DECIMAL(19, 2)) AS `Avg Fare`,\n",
+        "  COUNT(DISTINCT bike_id) AS `Active Bikes`,\n",
+        "  COUNT(DISTINCT user_type) AS `User Types`\n",
+        "FROM\n",
+        "  dbacademy.default.silver_bike_events\n",
+        "WHERE\n",
+        "  ride_date IS NOT NULL\n",
+        "GROUP BY\n",
+        "  DATE_TRUNC('MONTH', ride_date)\n",
+        "ORDER BY\n",
+        "  `Month`"
+      ]
+    },
+    {
+      "name": "popular_routes",
+      "displayName": "popular routes",
+      "queryLines": [
+        "SELECT\n",
+        "  CONCAT(\n",
+        "    CAST(REPLACE(REPLACE(start_station_id, 'STATION_', ''), 'station_', '') AS STRING),\n",
+        "    ' → ',\n",
+        "    CAST(REPLACE(REPLACE(end_station_id, 'STATION_', ''), 'station_', '') AS STRING)\n",
+        "  ) AS `Route`,\n",
+        "  COUNT(*) AS `Trip Count`,\n",
+        "  CAST(SUM(ride_revenue) AS DECIMAL(19, 2)) AS `Total Revenue`,\n",
+        "  CAST(AVG(ride_revenue) AS DECIMAL(19, 2)) AS `Avg Fare`,\n",
+        "  CAST(AVG(DATEDIFF(MINUTE, start_time, end_time) / 60.0) AS DECIMAL(10, 2)) AS `Avg Duration (hrs)`\n",
+        "FROM\n",
+        "  dbacademy.default.silver_bike_events\n",
+        "WHERE\n",
+        "  ride_date IS NOT NULL\n",
+        "  AND start_station_id != end_station_id\n",
+        "GROUP BY\n",
+        "  start_station_id,\n",
+        "  end_station_id\n",
+        "ORDER BY\n",
+        "  `Trip Count` DESC\n",
+        "LIMIT 20"
+      ]
+    }
+  ],
+  "pages": [
+    {
+      "name": "8133e7c1",
+      "displayName": "Temporal & User Analytics",
+      "layout": [
+        {
+          "widget": {
+            "name": "header_text",
+            "multilineTextboxSpec": {
+              "lines": [
+                "## Temporal & User Analytics\n",
+                "Detailed time-based patterns and user segment analysis"
+              ]
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 24,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "dow_patterns",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "dow_analysis",
+                  "fields": [
+                    {
+                      "name": "Day of Week",
+                      "expression": "`Day of Week`"
+                    },
+                    {
+                      "name": "Total Trips",
+                      "expression": "`Total Trips`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "frame": {
+                "title": "Trips by Day of Week",
+                "showTitle": true
+              },
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "Day of Week",
+                  "displayName": "Day of Week",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                },
+                "y": {
+                  "fieldName": "Total Trips",
+                  "displayName": "Total Trips",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                }
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 2,
+            "width": 12,
+            "height": 5
+          }
+        },
+        {
+          "widget": {
+            "name": "hourly_patterns",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "hourly_patterns",
+                  "fields": [
+                    {
+                      "name": "Hour",
+                      "expression": "`Hour`"
+                    },
+                    {
+                      "name": "Trip Count",
+                      "expression": "`Trip Count`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "frame": {
+                "title": "Hourly Trip Patterns",
+                "showTitle": true
+              },
+              "widgetType": "line",
+              "encodings": {
+                "x": {
+                  "fieldName": "Hour",
+                  "displayName": "Hour of Day",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                },
+                "y": {
+                  "fieldName": "Trip Count",
+                  "displayName": "Number of Trips",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                }
+              }
+            }
+          },
+          "position": {
+            "x": 12,
+            "y": 2,
+            "width": 12,
+            "height": 5
+          }
+        },
+        {
+          "widget": {
+            "name": "user_comparison",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "user_analysis",
+                  "fields": [
+                    {
+                      "name": "User Type",
+                      "expression": "`User Type`"
+                    },
+                    {
+                      "name": "Total Trips",
+                      "expression": "`Total Trips`"
+                    },
+                    {
+                      "name": "Total Revenue",
+                      "expression": "`Total Revenue`"
+                    },
+                    {
+                      "name": "Avg Fare",
+                      "expression": "`Avg Fare`"
+                    },
+                    {
+                      "name": "Avg Duration (hrs)",
+                      "expression": "`Avg Duration (hrs)`"
+                    },
+                    {
+                      "name": "Unique Bikes Used",
+                      "expression": "`Unique Bikes Used`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "frame": {
+                "title": "User Type Comparison",
+                "showTitle": true
+              },
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "User Type"
+                  },
+                  {
+                    "fieldName": "Total Trips",
+                    "format": {
+                      "type": "number-plain",
+                      "abbreviation": "compact",
+                      "decimalPlaces": {
+                        "type": "exact",
+                        "places": 0
+                      }
+                    }
+                  },
+                  {
+                    "fieldName": "Total Revenue",
+                    "format": {
+                      "type": "number-currency",
+                      "currencyCode": "USD",
+                      "abbreviation": "compact",
+                      "decimalPlaces": {
+                        "type": "exact",
+                        "places": 0
+                      }
+                    }
+                  },
+                  {
+                    "fieldName": "Avg Fare",
+                    "format": {
+                      "type": "number-currency",
+                      "currencyCode": "USD",
+                      "abbreviation": "none",
+                      "decimalPlaces": {
+                        "type": "exact",
+                        "places": 2
+                      }
+                    }
+                  },
+                  {
+                    "fieldName": "Avg Duration (hrs)",
+                    "format": {
+                      "type": "number-plain",
+                      "abbreviation": "none",
+                      "decimalPlaces": {
+                        "type": "exact",
+                        "places": 2
+                      }
+                    }
+                  },
+                  {
+                    "fieldName": "Unique Bikes Used",
+                    "format": {
+                      "type": "number-plain",
+                      "abbreviation": "none",
+                      "decimalPlaces": {
+                        "type": "exact",
+                        "places": 0
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 7,
+            "width": 12,
+            "height": 5
+          }
+        },
+        {
+          "widget": {
+            "name": "duration_dist",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "duration_dist",
+                  "fields": [
+                    {
+                      "name": "Duration Range",
+                      "expression": "`Duration Range`"
+                    },
+                    {
+                      "name": "Trip Count",
+                      "expression": "`Trip Count`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "frame": {
+                "title": "Trip Duration Distribution",
+                "showTitle": true
+              },
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "Duration Range",
+                  "displayName": "Duration",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                },
+                "y": {
+                  "fieldName": "Trip Count",
+                  "displayName": "Number of Trips",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                }
+              }
+            }
+          },
+          "position": {
+            "x": 12,
+            "y": 7,
+            "width": 12,
+            "height": 5
+          }
+        },
+        {
+          "widget": {
+            "name": "monthly_trends",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "monthly_trends",
+                  "fields": [
+                    {
+                      "name": "Month",
+                      "expression": "`Month`"
+                    },
+                    {
+                      "name": "Total Trips",
+                      "expression": "`Total Trips`"
+                    },
+                    {
+                      "name": "Revenue",
+                      "expression": "`Revenue`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "frame": {
+                "title": "Monthly Trends",
+                "showTitle": true
+              },
+              "widgetType": "line",
+              "encodings": {
+                "x": {
+                  "fieldName": "Month",
+                  "displayName": "Month",
+                  "scale": {
+                    "type": "temporal"
+                  }
+                },
+                "y": {
+                  "fields": [
+                    {
+                      "fieldName": "Total Trips"
+                    },
+                    {
+                      "fieldName": "Revenue"
+                    }
+                  ],
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                }
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 12,
+            "width": 24,
+            "height": 5
+          }
+        }
+      ],
+      "pageType": "PAGE_TYPE_CANVAS",
+      "layoutVersion": "GRID_V1"
+    },
+    {
+      "name": "ab19609a",
+      "displayName": "Overview & Key Metrics",
+      "layout": [
+        {
+          "widget": {
+            "name": "020ad90b",
+            "multilineTextboxSpec": {
+              "lines": [
+                "# Bike Share Analytics"
+              ]
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 12,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "30ed8c38",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "918cc0fb",
+                  "fields": [
+                    {
+                      "name": "total_revenue",
+                      "expression": "`Total Revenue`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "total_revenue",
+                  "displayName": "Total Revenue",
+                  "format": {
+                    "type": "number-currency",
+                    "currencyCode": "USD",
+                    "decimalPlaces": {
+                      "type": "exact",
+                      "places": 0
+                    },
+                    "abbreviation": "none"
+                  }
+                }
+              },
+              "frame": {
+                "title": "Total Revenue",
+                "showTitle": true
+              }
+            }
+          },
+          "position": {
+            "x": 12,
+            "y": 0,
+            "width": 4,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "fdbb9cbd",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "918cc0fb",
+                  "fields": [
+                    {
+                      "name": "total_trips",
+                      "expression": "`Total Trips`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "total_trips",
+                  "displayName": "Total Trips",
+                  "format": {
+                    "type": "number-plain",
+                    "decimalPlaces": {
+                      "type": "exact",
+                      "places": 0
+                    },
+                    "abbreviation": "none"
+                  }
+                }
+              },
+              "frame": {
+                "title": "Total Trips",
+                "showTitle": true
+              }
+            }
+          },
+          "position": {
+            "x": 16,
+            "y": 0,
+            "width": 4,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "d07a0c4a",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "918cc0fb",
+                  "fields": [
+                    {
+                      "name": "avg_fare",
+                      "expression": "`Avg Fare`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "avg_fare",
+                  "displayName": "Avg Fare per Trip",
+                  "format": {
+                    "type": "number-currency",
+                    "currencyCode": "USD",
+                    "decimalPlaces": {
+                      "type": "exact",
+                      "places": 2
+                    },
+                    "abbreviation": "none"
+                  }
+                }
+              },
+              "frame": {
+                "title": "Avg Fare per Trip",
+                "showTitle": true
+              }
+            }
+          },
+          "position": {
+            "x": 20,
+            "y": 0,
+            "width": 4,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "ffc5627b",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "a9d2e743",
+                  "fields": [
+                    {
+                      "name": "station",
+                      "expression": "`Station`"
+                    },
+                    {
+                      "name": "total_revenue",
+                      "expression": "`Total Revenue`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "frame": {
+                "title": "Top Stations by Total Revenue",
+                "showTitle": true,
+                "showDescription": false
+              },
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "station",
+                  "scale": {
+                    "type": "categorical"
+                  },
+                  "displayName": "Station"
+                },
+                "y": {
+                  "fieldName": "total_revenue",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "Total Revenue"
+                }
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 2,
+            "width": 24,
+            "height": 5
+          }
+        },
+        {
+          "widget": {
+            "name": "d1381c05",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "fe349463",
+                  "fields": [
+                    {
+                      "name": "ride_date",
+                      "expression": "`Date`"
+                    },
+                    {
+                      "name": "rider_type",
+                      "expression": "`Rider Type`"
+                    },
+                    {
+                      "name": "daily_revenue",
+                      "expression": "`Daily Revenue`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "frame": {
+                "title": "Daily Revenue by Rider Type",
+                "showTitle": true,
+                "showDescription": false
+              },
+              "widgetType": "line",
+              "encodings": {
+                "x": {
+                  "fieldName": "ride_date",
+                  "scale": {
+                    "type": "temporal"
+                  },
+                  "displayName": "Date"
+                },
+                "y": {
+                  "fieldName": "daily_revenue",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "Daily Revenue"
+                },
+                "color": {
+                  "fieldName": "rider_type",
+                  "scale": {
+                    "type": "categorical"
+                  },
+                  "displayName": "Rider Type"
+                }
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 7,
+            "width": 24,
+            "height": 5
+          }
+        }
+      ],
+      "pageType": "PAGE_TYPE_CANVAS",
+      "layoutVersion": "GRID_V1"
+    },
+    {
+      "name": "route_operations",
+      "displayName": "Route & Operational Insights",
+      "layout": [
+        {
+          "widget": {
+            "name": "header_text",
+            "multilineTextboxSpec": {
+              "lines": [
+                "## Route & Operational Insights\n",
+                "Popular routes, station flows, and fleet performance metrics"
+              ]
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 24,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "popular_routes",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "popular_routes",
+                  "fields": [
+                    {
+                      "name": "Route",
+                      "expression": "`Route`"
+                    },
+                    {
+                      "name": "Trip Count",
+                      "expression": "`Trip Count`"
+                    },
+                    {
+                      "name": "Total Revenue",
+                      "expression": "`Total Revenue`"
+                    },
+                    {
+                      "name": "Avg Fare",
+                      "expression": "`Avg Fare`"
+                    },
+                    {
+                      "name": "Avg Duration (hrs)",
+                      "expression": "`Avg Duration (hrs)`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "frame": {
+                "title": "Top 20 Popular Routes",
+                "showTitle": true
+              },
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "Route"
+                  },
+                  {
+                    "fieldName": "Trip Count",
+                    "format": {
+                      "type": "number-plain",
+                      "abbreviation": "compact",
+                      "decimalPlaces": {
+                        "type": "exact",
+                        "places": 0
+                      }
+                    }
+                  },
+                  {
+                    "fieldName": "Total Revenue",
+                    "format": {
+                      "type": "number-currency",
+                      "currencyCode": "USD",
+                      "abbreviation": "compact",
+                      "decimalPlaces": {
+                        "type": "exact",
+                        "places": 0
+                      }
+                    }
+                  },
+                  {
+                    "fieldName": "Avg Fare",
+                    "format": {
+                      "type": "number-currency",
+                      "currencyCode": "USD",
+                      "abbreviation": "none",
+                      "decimalPlaces": {
+                        "type": "exact",
+                        "places": 2
+                      }
+                    }
+                  },
+                  {
+                    "fieldName": "Avg Duration (hrs)",
+                    "format": {
+                      "type": "number-plain",
+                      "abbreviation": "none",
+                      "decimalPlaces": {
+                        "type": "exact",
+                        "places": 2
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 2,
+            "width": 24,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "station_pairs",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "station_pairs",
+                  "fields": [
+                    {
+                      "name": "Origin",
+                      "expression": "`Origin`"
+                    },
+                    {
+                      "name": "Destination",
+                      "expression": "`Destination`"
+                    },
+                    {
+                      "name": "Trips",
+                      "expression": "`Trips`"
+                    },
+                    {
+                      "name": "Revenue",
+                      "expression": "`Revenue`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "frame": {
+                "title": "Top Station Pairs",
+                "showTitle": true
+              },
+              "rowsPerPage": 15,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "Origin"
+                  },
+                  {
+                    "fieldName": "Destination"
+                  },
+                  {
+                    "fieldName": "Trips",
+                    "format": {
+                      "type": "number-plain",
+                      "abbreviation": "compact",
+                      "decimalPlaces": {
+                        "type": "exact",
+                        "places": 0
+                      }
+                    }
+                  },
+                  {
+                    "fieldName": "Revenue",
+                    "format": {
+                      "type": "number-currency",
+                      "currencyCode": "USD",
+                      "abbreviation": "compact",
+                      "decimalPlaces": {
+                        "type": "exact",
+                        "places": 0
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 8,
+            "width": 12,
+            "height": 6
+          }
+        }
+      ],
+      "pageType": "PAGE_TYPE_CANVAS",
+      "layoutVersion": "GRID_V1"
+    }
+  ],
+  "uiSettings": {
+    "theme": {
+      "widgetHeaderAlignment": "ALIGNMENT_UNSPECIFIED"
+    },
+    "applyModeEnabled": false
+  }
+}
