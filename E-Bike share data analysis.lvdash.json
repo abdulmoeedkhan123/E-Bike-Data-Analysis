@@ -286,6 +286,44 @@
         "  `Trip Count` DESC\n",
         "LIMIT 20"
       ]
+    },
+    {
+      "name": "efficiency_metrics",
+      "displayName": "operational efficiency metrics",
+      "queryLines": [
+        "SELECT\n",
+        "  CAST(\n",
+        "    SUM(ride_revenue) / SUM(DATEDIFF(MINUTE, start_time, end_time) / 60.0) AS DECIMAL(19, 2)\n",
+        "  ) AS `Revenue per Hour`,\n",
+        "  CAST(AVG(DATEDIFF(MINUTE, start_time, end_time)) AS DECIMAL(10, 2)) AS `Avg Trip Duration (min)`,\n",
+        "  COUNT(*) * 1.0 / COUNT(DISTINCT bike_id) AS `Bike Turnover Rate`,\n",
+        "  CAST(\n",
+        "    SUM(ride_revenue) / COUNT(DISTINCT bike_id) / COUNT(DISTINCT ride_date) AS DECIMAL(19, 2)\n",
+        "  ) AS `Avg Daily Revenue per Bike`\n",
+        "FROM\n",
+        "  dbacademy.default.silver_bike_events\n",
+        "WHERE\n",
+        "  ride_date IS NOT NULL"
+      ]
+    },
+    {
+      "name": "fleet_summary",
+      "displayName": "fleet summary",
+      "queryLines": [
+        "SELECT\n",
+        "  COUNT(DISTINCT bike_id) AS `Total Bikes`,\n",
+        "  CAST(COUNT(*) * 1.0 / COUNT(DISTINCT bike_id) AS DECIMAL(10, 2)) AS `Avg Trips per Bike`,\n",
+        "  CAST(\n",
+        "    SUM(ride_revenue) * 1.0 / COUNT(DISTINCT bike_id) AS DECIMAL(19, 2)\n",
+        "  ) AS `Avg Revenue per Bike`,\n",
+        "  CAST(\n",
+        "    AVG(DATEDIFF(MINUTE, start_time, end_time) / 60.0) AS DECIMAL(10, 2)\n",
+        "  ) AS `Avg Fleet Utilization (hrs)`\n",
+        "FROM\n",
+        "  dbacademy.default.silver_bike_events\n",
+        "WHERE\n",
+        "  ride_date IS NOT NULL"
+      ]
     }
   ],
   "pages": [
@@ -1151,6 +1189,362 @@
             "y": 8,
             "width": 12,
             "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "bike_util_table",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "bike_utilization",
+                  "fields": [
+                    {
+                      "name": "Bike ID",
+                      "expression": "`Bike ID`"
+                    },
+                    {
+                      "name": "Trips",
+                      "expression": "`Trips`"
+                    },
+                    {
+                      "name": "Total Revenue",
+                      "expression": "`Total Revenue`"
+                    },
+                    {
+                      "name": "Total Hours Used",
+                      "expression": "`Total Hours Used`"
+                    },
+                    {
+                      "name": "Days Active",
+                      "expression": "`Days Active`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "frame": {
+                "title": "Top 50 Bikes by Usage",
+                "showTitle": true
+              },
+              "rowsPerPage": 15,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "Bike ID"
+                  },
+                  {
+                    "fieldName": "Trips",
+                    "format": {
+                      "type": "number-plain",
+                      "abbreviation": "compact",
+                      "decimalPlaces": {
+                        "type": "exact",
+                        "places": 0
+                      }
+                    }
+                  },
+                  {
+                    "fieldName": "Total Revenue",
+                    "format": {
+                      "type": "number-currency",
+                      "currencyCode": "USD",
+                      "abbreviation": "compact",
+                      "decimalPlaces": {
+                        "type": "exact",
+                        "places": 0
+                      }
+                    }
+                  },
+                  {
+                    "fieldName": "Total Hours Used",
+                    "format": {
+                      "type": "number-plain",
+                      "abbreviation": "none",
+                      "decimalPlaces": {
+                        "type": "exact",
+                        "places": 1
+                      }
+                    }
+                  },
+                  {
+                    "fieldName": "Days Active",
+                    "format": {
+                      "type": "number-plain",
+                      "abbreviation": "none",
+                      "decimalPlaces": {
+                        "type": "exact",
+                        "places": 0
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          },
+          "position": {
+            "x": 12,
+            "y": 8,
+            "width": 12,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "total_bikes_counter",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "fleet_summary",
+                  "fields": [
+                    {
+                      "name": "Total Bikes",
+                      "expression": "`Total Bikes`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "frame": {
+                "title": "Total Bikes in Fleet",
+                "showTitle": true
+              },
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "Total Bikes",
+                  "format": {
+                    "type": "number-plain",
+                    "abbreviation": "none",
+                    "decimalPlaces": {
+                      "type": "exact",
+                      "places": 0
+                    }
+                  },
+                  "displayName": "Total Bikes"
+                }
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 14,
+            "width": 8,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "avg_trips_counter",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "fleet_summary",
+                  "fields": [
+                    {
+                      "name": "Avg Trips per Bike",
+                      "expression": "`Avg Trips per Bike`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "frame": {
+                "title": "Avg Trips per Bike",
+                "showTitle": true
+              },
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "Avg Trips per Bike",
+                  "format": {
+                    "type": "number-plain",
+                    "abbreviation": "none",
+                    "decimalPlaces": {
+                      "type": "exact",
+                      "places": 1
+                    }
+                  },
+                  "displayName": "Avg Trips per Bike"
+                }
+              }
+            }
+          },
+          "position": {
+            "x": 8,
+            "y": 14,
+            "width": 8,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "avg_revenue_counter",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "fleet_summary",
+                  "fields": [
+                    {
+                      "name": "Avg Revenue per Bike",
+                      "expression": "`Avg Revenue per Bike`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "frame": {
+                "title": "Avg Revenue per Bike",
+                "showTitle": true
+              },
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "Avg Revenue per Bike",
+                  "format": {
+                    "type": "number-currency",
+                    "currencyCode": "USD",
+                    "abbreviation": "none",
+                    "decimalPlaces": {
+                      "type": "exact",
+                      "places": 2
+                    }
+                  },
+                  "displayName": "Avg Revenue per Bike"
+                }
+              }
+            }
+          },
+          "position": {
+            "x": 16,
+            "y": 14,
+            "width": 8,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "top_bikes_revenue",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "bike_utilization",
+                  "fields": [
+                    {
+                      "name": "Bike ID",
+                      "expression": "`Bike ID`"
+                    },
+                    {
+                      "name": "Total Revenue",
+                      "expression": "`Total Revenue`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "frame": {
+                "title": "Top 15 Bikes by Revenue",
+                "showTitle": true
+              },
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "Bike ID",
+                  "displayName": "Bike ID",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                },
+                "y": {
+                  "fieldName": "Total Revenue",
+                  "displayName": "Total Revenue",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                }
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 17,
+            "width": 24,
+            "height": 5
+          }
+        },
+        {
+          "widget": {
+            "name": "active_bikes_trend",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "monthly_trends",
+                  "fields": [
+                    {
+                      "name": "Month",
+                      "expression": "`Month`"
+                    },
+                    {
+                      "name": "Active Bikes",
+                      "expression": "`Active Bikes`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "frame": {
+                "title": "Active Bikes Over Time",
+                "showTitle": true
+              },
+              "widgetType": "line",
+              "encodings": {
+                "x": {
+                  "fieldName": "Month",
+                  "displayName": "Month",
+                  "scale": {
+                    "type": "temporal"
+                  }
+                },
+                "y": {
+                  "fieldName": "Active Bikes",
+                  "displayName": "Active Bikes",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                }
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 22,
+            "width": 24,
+            "height": 5
           }
         }
       ],
