@@ -324,6 +324,13 @@
         "WHERE\n",
         "  ride_date IS NOT NULL"
       ]
+    },
+    {
+      "name": "568be4b2",
+      "displayName": "Active Bikes - March 2026",
+      "queryLines": [
+        "SELECT `Month`, `Active Bikes` FROM `monthly_trends_monthly_trends` WHERE `Month` = '2026-03-01T00:00:00.000Z'"
+      ]
     }
   ],
   "pages": [
@@ -691,10 +698,51 @@
             "width": 24,
             "height": 5
           }
+        },
+        {
+          "widget": {
+            "name": "bb952426",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "568be4b2",
+                  "fields": [
+                    {
+                      "name": "Active Bikes",
+                      "expression": "`Active Bikes`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "title": "Active Bikes - March 2026",
+                "showTitle": true
+              },
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "Active Bikes"
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 17,
+            "width": 6,
+            "height": 6
+          }
         }
       ],
-      "pageType": "PAGE_TYPE_CANVAS",
-      "layoutVersion": "GRID_V1"
+      "pageType": "PAGE_TYPE_CANVAS"
     },
     {
       "name": "ab19609a",
@@ -1500,43 +1548,31 @@
               {
                 "name": "main_query",
                 "query": {
-                  "datasetName": "monthly_trends",
+                  "datasetName": "bike_utilization",
                   "fields": [
                     {
-                      "name": "Month",
-                      "expression": "`Month`"
-                    },
-                    {
-                      "name": "Active Bikes",
-                      "expression": "`Active Bikes`"
+                      "name": "sum(Avg Fare)",
+                      "expression": "SUM(`Avg Fare`)"
                     }
                   ],
-                  "disaggregated": true
+                  "disaggregated": false
                 }
               }
             ],
             "spec": {
-              "version": 3,
+              "version": 2,
               "frame": {
                 "title": "Active Bikes Over Time",
                 "showTitle": true
               },
-              "widgetType": "line",
+              "widgetType": "counter",
               "encodings": {
-                "x": {
-                  "fieldName": "Month",
-                  "displayName": "Month",
-                  "scale": {
-                    "type": "temporal"
-                  }
-                },
-                "y": {
-                  "fieldName": "Active Bikes",
-                  "displayName": "Active Bikes",
-                  "scale": {
-                    "type": "quantitative"
-                  }
+                "value": {
+                  "fieldName": "sum(Avg Fare)"
                 }
+              },
+              "data": {
+                "queryName": "main_query"
               }
             }
           },
